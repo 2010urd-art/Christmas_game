@@ -38,6 +38,15 @@ canvas{width:100%;height:var(--ch,546px);flex:none;display:block;touch-action:no
 .cert .num{font-size:17px;font-weight:700;color:#c8433a;margin:6px 0 0;line-height:1.5}
 .cert .num b{font-size:34px}
 .ov button small{display:block;font-size:12px;font-weight:500;opacity:.9}
+.ov button.sub{background:transparent;border:1.5px solid var(--gold);font-size:14px;padding:9px}
+.cert small b{font-size:15px;letter-spacing:.12em;color:#3a2a1a}
+#ov-clear{bottom:0;height:auto;gap:6px;padding:8px 14px}
+#ov-clear .cert{padding:12px 10px}
+#ov-clear .cert h2{font-size:22px;margin-bottom:4px}
+#ov-clear>p{font-size:12.5px;line-height:1.55;margin:0}
+#ov-clear button,#ov-clear a.b{padding:9px;font-size:15px}
+#ov-clear .gift{font-size:34px}
+@media (max-height:620px){#ov-clear .gift{display:none}#ov-clear .cert p{font-size:12.5px;line-height:1.6}}
 .ov button,.ov a.b{position:relative;z-index:2}
 .ov button:disabled{opacity:.3}
 #gift-msg{font-size:21px;font-weight:700;color:var(--gold)}
@@ -72,6 +81,23 @@ canvas{width:100%;height:var(--ch,546px);flex:none;display:block;touch-action:no
     <button data-k="easy">やさしい（3けん・かぜ よわい）</button>
     <button data-k="normal">ふつう（5けん・かぜ ふつう）</button>
     <button data-k="hard">むずかしい（10けん・かぜ つよい）</button>
+    <button id="recall" class="sub">にんていしょを もういちど みる</button>
+  </div>
+
+  <div class="ov" id="ov-closed">
+    <h1 id="cl-title" style="font-size:22px"></h1>
+    <p id="cl-msg"></p>
+    <a class="b" id="hp2" target="_blank" rel="noopener">ホームページへ もどる</a>
+    <button id="cl-recall" class="sub">にんていしょを もういちど みる</button>
+  </div>
+
+  <div class="ov" id="ov-recall">
+    <h1 style="font-size:20px">にんていしょを もういちど みる</h1>
+    <p>あいことばを いれてね。<br>にんていしょに かいてあるよ。</p>
+    <input id="rc" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="あいことば">
+    <p id="rc-msg" style="min-height:1.5em"></p>
+    <button id="rc-go">みる</button>
+    <button id="rc-back" class="sub">もどる</button>
   </div>
 
   <div class="ov" id="ov-gift">
@@ -92,10 +118,11 @@ canvas{width:100%;height:var(--ch,546px);flex:none;display:block;touch-action:no
       <p id="cert-text"></p>
       <p class="num" id="cert-num"></p>
       <small id="cert-date"></small>
+      <small id="cert-code"></small>
     </div>
     <p id="cert-note"></p>
     <button id="retry" style="display:none">もういちど ためす</button>
-    <a class="b" id="hp" target="_blank" rel="noopener">ホームページを みる</a>
+    <a class="b" id="hp" target="_blank" rel="noopener">ホームページへ もどる</a>
     <button id="again">もういちど あそぶ</button>
   </div>
 </div>
@@ -104,15 +131,17 @@ canvas{width:100%;height:var(--ch,546px);flex:none;display:block;touch-action:no
 // ====== 設定（ここを書きかえてください） ======
 const CONFIG = {
   BG_IMAGE: "",                 // 絵本の背景イラストのデータURI（空なら夜空を自動描画）
-  HP_URL: "https://example.com/", // 誘導先のHP
+  HP_URL: "https://lib-yamanakako.com/event/", // 誘導先のHP
   API_URL: "",                  // ★ここに counter.gs のウェブアプリURLを入れる(空なら番号なしで動く)
-  ONE_PER_DEVICE: true,         // 同じスマホでは、コースごとに番号を1回だけ出す
+  OPEN_AT: "2026-12-06T00:00:00+09:00",   // あそべる期間のはじまり(日本時間)
+  CLOSE_AT: "2026-12-20T23:59:59+09:00",  // あそべる期間のおわり(日本時間)
+  OPEN_TEXT: "12がつ6にち", CLOSE_TEXT: "12がつ20にち",
   TITLE: "そらとぶ しかのこ はいたついん"
 };
 const COURSES = {
   easy:  {name:"やさしい", n:3, r:34, speed:.9, wind:.5},
-  normal:{name:"ふつう",   n:5, r:26, speed:1.2, wind:1},
-  hard:  {name:"むずかしい",n:10, r:19, speed:1.5, wind:1.3}
+  normal:{name:"ふつう",   n:5, r:26, speed:1.2, wind:1.1, rnd:{gap:[2,4.5],len:[.8,1.6],pow:[.7,1.1],jolt:0}},
+  hard:  {name:"むずかしい",n:10, r:19, speed:1.5, wind:1.6, rnd:{gap:[.6,2],len:[.7,1.5],pow:[.9,1.5],jolt:.5}}
 };
 // ==============================================
 function fit(){const cw=document.documentElement.clientWidth||innerWidth,vh=innerHeight,w=Math.max(150,Math.floor(Math.min(cw,(vh-92)*360/560))),ch=Math.round(w*560/360),r=document.documentElement.style;
@@ -136,9 +165,9 @@ c.fillStyle='#ffd45e';for(let i=0;i<22;i++)c.fillRect(8+i*16.5%W,432+(i*37%30),2
 const S={mode:'menu',c:null,key:'',houses:[],t:0,tries:0,sx:W/2,sy:200,drop:null,parts:[],msg:null,name:''};
 
 S.st=Array.from({length:16},(_,i)=>({x:i*83%W,y:60+i*97%380,l:30+i*7%40,v:180+i*13%120}));
-function show(id){['ov-start','ov-menu','ov-gift','ov-clear'].forEach(k=>$(k).classList.toggle('on',k===id))}
+function show(id){['ov-start','ov-menu','ov-closed','ov-recall','ov-gift','ov-clear'].forEach(k=>$(k).classList.toggle('on',k===id))}
 function hud(){const l=S.houses.filter(h=>!h.done).length;$('left').textContent=S.mode==='menu'?'':`のこり ${l}けん`;$('tries').textContent=S.mode==='menu'?'':`${S.tries}かい`}
-function start(k){const c=COURSES[k];Object.assign(S,{c,key:k,tries:0,t:0,bx:W/2,by:340,sx:W/2,sy:340,hint:4,t0:Date.now(),rid:Math.random().toString(36).slice(2,12),parts:[],msg:null,name:$('nm').value.trim(),mode:'play'});
+function start(k){if(phaseNow()!=='open'){showClosed();return}const c=COURSES[k];Object.assign(S,{c,key:k,tries:0,t:0,bx:W/2,by:340,sx:W/2,sy:340,hint:4,gnext:performance.now()+1500,gs:0,ge:0,gp:0,gdx:1,gdy:0,t0:Date.now(),rid:Math.random().toString(36).slice(2,12),parts:[],msg:null,name:$('nm').value.trim(),mode:'play'});
   S.houses=Array.from({length:c.n},(_,i)=>c.n>5?{x:W*((i%5)+(i<5?1:.5))/(i<5?6:5),y:H-(i<5?96:42),r:c.r,done:false}:{x:W*(i+1)/(c.n+1),y:H-66-(i%2)*18,r:c.r,done:false});
   show(null);btn.disabled=false;hud()}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>start(b.dataset.k));
@@ -160,9 +189,7 @@ function resolve(){const {x,y}=S.drop;S.drop=null;
   else{SND.miss();burst(x,y,'#8a90b8',12);S.msg={t:'おしい…',x,y:y-20,life:1,c:'#b8bdd8'}}
   hud();
   if(h){S.mode='wait';setTimeout(openGift,900)}else{S.mode='play';btn.disabled=false}}
-async function clear(){SND.cert();S.mode='clear';btn.disabled=true;const c=S.c,who=S.name?S.name+'さん':'あなた';
-  $('cert-text').innerHTML=`${who}は「${c.name}」コースで<br>${c.n}けんの おうちに<br>プレゼントを とどけました！<br>だから 「${CONFIG.TITLE}」に<br>にんていします！`;
-  $('cert-date').textContent=`${new Date().toLocaleString('ja-JP')} ／ ${S.tries}かいめでクリア`;show('ov-clear');await claim()}
+async function clear(){SND.cert();S.mode='clear';btn.disabled=true;await claim()}
 
 function openGift(){SND.gift();const last=S.houses.every(h=>h.done),n=S.houses.filter(h=>!h.done).length,bs=['g-next','g-quit'];
   $('gift-msg').textContent=last?'ぜんぶ とどけたよ！すごい！':'やったね！ とどいたよ！';
@@ -198,32 +225,97 @@ const unlock=()=>{SND.init();SND.resume()};['pointerdown','touchend','click'].fo
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&b.id!=='drop'&&b.id!=='mute')SND.click()});
 document.addEventListener('visibilitychange',()=>{document.hidden?SND.suspend():SND.resume()});
 const mb=$('mute'),updMute=()=>{mb.textContent=SND.muted()?'🔇':'🔊'};updMute();mb.onclick=()=>{SND.init();SND.toggle();updMute()};
-const API=CONFIG.API_URL,ONE=CONFIG.ONE_PER_DEVICE&&API!=='demo',NOTE='この がめんを じょうほうそうぞうかんの<br>カウンターに もってきてね！<br>コースに よって すてきな プレゼントが あるよ！';
-function demoApi(q){const P=new URLSearchParams(q),L={easy:2,normal:2,hard:1};let d;try{d=JSON.parse(localStorage.getItem('xmas-demo'))}catch(_){}d=d||{easy:0,normal:0,hard:0};
-  const left=k=>Math.max(0,L[k]-d[k]);
-  if(P.get('action')==='claim'){const k=P.get('course'),win=d[k]<L[k];if(win)d[k]++;try{localStorage.setItem('xmas-demo',JSON.stringify(d))}catch(_){}
-    return {ok:true,win,number:win?d[k]:0,time:new Date().toLocaleString('ja-JP'),left:left(k)}}
-  return {ok:true,left:{easy:left('easy'),normal:left('normal'),hard:left('hard')}}}
-async function api(q){if(API==='demo')return demoApi(q);const r=await fetch(API+(API.includes('?')?'&':'?')+q);return r.json()}
-function saved(k){try{return JSON.parse(localStorage.getItem('xmas-claim-'+k))}catch(_){return null}}
+const API=CONFIG.API_URL,NOTE='この がめんを じょうほうそうぞうかんの<br>カウンターに もってきてね！<br>コースに よって すてきな プレゼントが あるよ！';
+function core(S, L, q, now) {
+  const RANK = { easy: 1, normal: 2, hard: 3 };
+  const get = (k, d) => { const v = S.get(k); return v == null ? d : JSON.parse(v); };
+  const put = (k, v) => S.set(k, JSON.stringify(v));
+  const left = k => get('free_' + k, []).length + Math.max(0, L[k] - (get('next_' + k, 1) - 1));
+  if (q.action === 'claim') {
+    const k = q.course, old = get('rid_' + q.rid, null);
+    if (old) return Object.assign({}, old, { cached: true });
+    let p = get('player_' + q.pid, null), res;
+    if (p && RANK[p.course] >= RANK[k]) {
+      res = { ok: true, win: false, have: true, same: p.course === k, course: p.course, number: p.number, time: p.time };
+    } else {
+      let num = 0;
+      const free = get('free_' + k, []);
+      if (free.length) { free.sort((a, b) => a - b); num = free.shift(); put('free_' + k, free); }
+      else { const nx = get('next_' + k, 1); if (nx <= L[k]) { num = nx; put('next_' + k, nx + 1); } }
+      if (num) {
+        res = { ok: true, win: true, course: k, number: num, time: now };
+        if (p) {
+          const fl = get('free_' + p.course, []); fl.push(p.number); put('free_' + p.course, fl);
+          res.released = p.course; res.releasedNum = p.number;
+        }
+        put('player_' + q.pid, { course: k, number: num, time: now });
+      } else {
+        res = { ok: true, win: false, over: true, have: !!p, course: p ? p.course : null, number: p ? p.number : 0, time: p ? p.time : '' };
+      }
+    }
+    put('rid_' + q.rid, res);
+    return res;
+  }
+  if (q.action === 'lookup') {
+    const p = get('player_' + q.pid, null);
+    return p ? { ok: true, found: true, course: p.course, number: p.number, time: p.time } : { ok: true, found: false };
+  }
+  const o = {}; Object.keys(L).forEach(k => { o[k] = left(k); });
+  return { ok: true, left: o };
+}
+const TESTKEY=new URLSearchParams(location.search).get('test')||'',GATE=!!API&&API!=='demo'&&!TESTKEY;
+function phaseNow(){if(!GATE)return 'open';if(S.phase)return S.phase;const t=Date.now();
+  if(CONFIG.OPEN_AT&&t<Date.parse(CONFIG.OPEN_AT))return 'before';if(CONFIG.CLOSE_AT&&t>Date.parse(CONFIG.CLOSE_AT))return 'after';return 'open'}
+function showClosed(){const b=phaseNow()==='before';$('cl-title').textContent=b?'まだ はじまって いないよ':'あそべる きかんは おわったよ';
+  $('cl-msg').innerHTML=b?`${CONFIG.OPEN_TEXT}から あそべるよ。<br>たのしみに まっててね！`:`${CONFIG.CLOSE_TEXT}で おわりました。<br>あそんでくれて ありがとう！`;
+  $('hp2').href=CONFIG.HP_URL;$('cl-recall').style.display=b?'none':'';show('ov-closed')}
+const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function setPid(v){try{localStorage.setItem('xmas-pid',v)}catch(_){}}
+function getPid(make){let v='';try{v=localStorage.getItem('xmas-pid')||''}catch(_){}
+  if(!v&&make){for(let i=0;i<6;i++)v+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];setPid(v)}return v}
+function nm(){let v=S.name;if(!v)try{v=localStorage.getItem('xmas-name')||''}catch(_){}return v||''}
+const mem={},demoStore={get:k=>{try{return localStorage.getItem('xmas-demo:'+k)}catch(_){return k in mem?mem[k]:null}},set:(k,v)=>{try{localStorage.setItem('xmas-demo:'+k,v)}catch(_){mem[k]=v}}};
+async function api(q){if(API==='demo')return core(demoStore,{easy:2,normal:2,hard:1},Object.fromEntries(new URLSearchParams(q)),new Date().toLocaleString('ja-JP'));
+  const r=await fetch(API+(API.includes('?')?'&':'?')+q+(TESTKEY?'&test='+encodeURIComponent(TESTKEY):''));return r.json()}
 function updLabels(){document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k,l=S.left&&S.left[k];b.dataset.base=b.dataset.base||b.textContent;
   b.innerHTML=b.dataset.base+(typeof l==='number'?`<small>${l>0?'のこり '+l+'こ':'プレゼントは おわり（あそぶだけ OK）'}</small>`:'')})}
-async function loadLeft(){if(!API)return;try{const r=await api('action=status');if(r.ok){S.left=r.left;updLabels()}}catch(_){}}
-function toMenu(){loadLeft();show('ov-menu')}
-function showWin(v,again){$('cert-num').innerHTML=`あなたは<br><b>${v.number}</b> ばんめの せいこうしゃです！`;$('cert-date').textContent=v.time;$('cert-note').innerHTML=(again?'この コースの ばんごうは もう もらっているよ。<br>':'')+NOTE}
-function showOver(){$('cert-num').textContent='ざんねん… この コースの プレゼントは おわりました。';$('cert-note').textContent='でも ゲームは なんどでも あそべるよ！'}
-async function claim(){const k=S.key,num=$('cert-num'),rt=$('retry');rt.style.display='none';num.textContent='';$('cert-note').innerHTML=NOTE;
-  $('cert-date').textContent=`${new Date().toLocaleString('ja-JP')} ／ ${S.tries}かいめでクリア`;
-  if(!API)return;
-  const sv=ONE&&saved(k);if(sv){showWin(sv,true);return}
-  if(S.left&&S.left[k]===0){showOver();return}
-  num.textContent='ばんごうを しらべているよ…';
-  try{const r=await api(`action=claim&course=${k}&rid=${S.rid}&sec=${Math.round((Date.now()-S.t0)/1000)}&tries=${S.tries}`);
-    if(!r.ok)throw new Error(r.error);
-    if(S.left)S.left[k]=r.left;
-    if(r.win){const v={number:r.number,time:r.time};try{localStorage.setItem('xmas-claim-'+k,JSON.stringify(v))}catch(_){}showWin(v,false)}else showOver()
-  }catch(e){num.textContent='つうしんが うまく いかなかったよ。';$('cert-note').textContent='でんぱの いい ところで もういちど ためしてね。';rt.style.display=''}}
+async function loadLeft(){if(!API)return;try{const r=await api('action=status');if(r.ok){S.left=r.left;if(r.phase)S.phase=r.phase;updLabels()}}catch(_){}}
+async function toMenu(){
+  if(GATE&&S.phase!=='open'){const g=$('go'),t0=g.textContent;g.textContent='しらべているよ…';   // サーバーにきいてから決める(スマホの時計がずれていても大丈夫)
+    await Promise.race([loadLeft(),new Promise(r=>setTimeout(r,5000))]);g.textContent=t0}
+  if(phaseNow()!=='open'){showClosed();return}
+  show('ov-menu');await loadLeft();if(phaseNow()!=='open')showClosed()}
+function renderCert(k,n,time,extra){const c=COURSES[k],who=nm()?nm()+'さん':'あなた',code=getPid();
+  $('cert-text').innerHTML=`${who}は「${c.name}」コースで<br>${c.n}けんの おうちに<br>プレゼントを とどけました！<br>だから 「${CONFIG.TITLE}」に<br>にんていします！`;
+  $('cert-num').innerHTML=n?`あなたは<br><b>${n}</b> ばんめの せいこうしゃです！`:'';
+  $('cert-date').textContent=time;$('cert-code').innerHTML=n&&code?`あいことば <b>${code}</b>`:'';
+  $('cert-note').innerHTML=(extra?extra+'<br>':'')+(n&&code?'あいことばが あれば、にんていしょを もういちど みられるよ。<br>':'')+NOTE;show('ov-clear')}
+async function claim(){const k=S.key,rt=$('retry'),stamp=new Date().toLocaleString('ja-JP');rt.style.display='none';
+  try{if(S.name)localStorage.setItem('xmas-name',S.name)}catch(_){}
+  if(!API){renderCert(k,0,`${stamp} ／ ${S.tries}かいめでクリア`,'');return}
+  renderCert(k,0,stamp,'');$('cert-num').textContent='ばんごうを しらべているよ…';
+  try{const r=await api(`action=claim&course=${k}&pid=${getPid(true)}&rid=${S.rid}&sec=${Math.round((Date.now()-S.t0)/1000)}&tries=${S.tries}`);
+    if(!r.ok)throw new Error(r.error);if(r.closed){S.phase=r.phase;renderCert(k,0,stamp,'');$('cert-num').textContent='ざんねん… あそべる きかんが おわったよ。';$('cert-note').textContent='また こんど あそんでね！';return}
+    if(r.win)renderCert(r.course,r.number,r.time,r.released?'したの コースの ばんごうは かえしたよ。この にんていしょが ゆうこうだよ！':'');
+    else if(r.have)renderCert(r.course,r.number,r.time,r.over?'この コースの プレゼントは おわったよ。いまの にんていしょが ゆうこうだよ。':r.same?'この コースの ばんごうは もう もらっているよ。':'もっと うえの コースの にんていしょが あるよ。これが ゆうこうだよ！');
+    else{renderCert(k,0,stamp,'でも ゲームは なんどでも あそべるよ！');$('cert-num').textContent='ざんねん… この コースの プレゼントは おわりました。';$('cert-note').textContent='でも ゲームは なんどでも あそべるよ！'}
+  }catch(e){renderCert(k,0,stamp,'');$('cert-num').textContent='つうしんが うまく いかなかったよ。';$('cert-note').textContent='でんぱの いい ところで もういちど ためしてね。';rt.style.display=''}}
 $('retry').onclick=claim;
+$('recall').style.display=API?'':'none';
+$('recall').onclick=()=>{$('rc').value=getPid();$('rc-msg').textContent='';show('ov-recall')};
+$('rc-back').onclick=()=>show(phaseNow()==='open'?'ov-menu':'ov-closed');
+$('cl-recall').onclick=()=>{$('rc').value=getPid();$('rc-msg').textContent='';show('ov-recall')};
+$('rc-go').onclick=async()=>{const code=$('rc').value.trim().toUpperCase().replace(/[^A-Z2-9]/g,''),m=$('rc-msg');
+  if(code.length<4){m.textContent='あいことばを いれてね。';return}
+  m.textContent='しらべているよ…';
+  try{const r=await api('action=lookup&pid='+code);
+    if(r.found){setPid(code);S.mode='clear';$('retry').style.display='none';renderCert(r.course,r.number,r.time,'')}
+    else m.textContent='みつからないよ。あいことばを たしかめてね。'
+  }catch(e){m.textContent='つうしんが うまく いかなかったよ。'}};
+function gust(now,r){const R=a=>a[0]+Math.random()*(a[1]-a[0]);
+  if(now>=S.gnext){S.gs=now;S.ge=now+R(r.len)*1000;S.gp=R(r.pow);const a=Math.random()*6.283;S.gdx=Math.cos(a);S.gdy=Math.sin(a)*.6;S.gnext=S.ge+R(r.gap)*1000;
+    if(r.jolt&&Math.random()<r.jolt&&S.mode==='play'){S.bx+=S.gdx*(18+Math.random()*22);S.by+=S.gdy*(18+Math.random()*22)}}
+  S.g=now>=S.gs&&now<S.ge?Math.sin((now-S.gs)/(S.ge-S.gs)*Math.PI)*S.gp:0}
 function house(h){const {x,y,r}=h;ctx.save();ctx.translate(x,y);
   if(h.done){ctx.shadowColor='#f2c14e';ctx.shadowBlur=18}
   ctx.fillStyle=h.done?'#f9e9b8':'#d9cdb8';ctx.fillRect(-r*.8,-r*.25,r*1.6,r*1.1);
@@ -235,11 +327,12 @@ function house(h){const {x,y,r}=h;ctx.save();ctx.translate(x,y);
   ctx.restore()}
 
 function frame(now){const dt=Math.min((now-(frame.l||now))/1000,.05);frame.l=now;
-  const g=Math.pow(Math.max(0,Math.sin(now/2300)),3);S.g=g;SND.wind(S.mode==='play'||S.mode==='drop'?g:-1);
+  const rn=S.c&&S.c.rnd;let g;if(rn){gust(now,rn);g=S.g}else{g=Math.pow(Math.max(0,Math.sin(now/2300)),3);S.g=g}
+  SND.wind(S.mode==='play'||S.mode==='drop'?Math.min(g,1.3):-1);
   if(S.mode==='play'){const w=S.c.wind;S.t+=dt;
-    S.bx=Math.min(W-22,Math.max(22,S.bx+w*(18+60*g)*Math.sin(S.t*1.3+2*Math.sin(S.t*.4))*dt));
-    S.by=Math.min(H-26,Math.max(175,S.by+w*(10+35*g)*Math.sin(S.t*.8+1.5)*dt));
-    const m=w*(1.5+3.5*g);
+    S.bx=Math.min(W-22,Math.max(22,S.bx+(w*(rn?18+30*Math.min(g,1.2):18+60*g)*Math.sin(S.t*1.3+2*Math.sin(S.t*.4))+(rn?S.gdx*g*w*55:0))*dt));
+    S.by=Math.min(H-26,Math.max(175,S.by+(w*(rn?10+20*Math.min(g,1.2):10+35*g)*Math.sin(S.t*.8+1.5)+(rn?S.gdy*g*w*55:0))*dt));
+    const m=w*(1.5+3.5*Math.min(g,1.3));
     S.sx=Math.min(W-22,Math.max(22,S.bx+m*(Math.sin(now/80)+.6*Math.sin(now/31+1))));
     S.sy=Math.min(H-26,Math.max(175,S.by+m*(Math.sin(now/95+2)+.6*Math.sin(now/41))))}
   const wt=S.mode==='menu'?'':g>.35?'つよい かぜ！':'かぜ';if($('wind').textContent!==wt)$('wind').textContent=wt;
@@ -250,7 +343,7 @@ function frame(now){const dt=Math.min((now-(frame.l||now))/1000,.05);frame.l=now
   if(bg&&bg.complete&&bg.naturalWidth){ctx.drawImage(bg,0,0,W,H)}
   else{ctx.drawImage(BGC,0,0,W,H);ctx.fillStyle='#f6f1e7';stars.forEach((q,i)=>{ctx.globalAlpha=.5+.5*Math.sin(now/600+i);ctx.fillRect(q.x,q.y,q.s,q.s)});ctx.globalAlpha=1}
   S.houses.forEach(house);
-  ctx.strokeStyle='#f6f1e7';ctx.lineWidth=1.5;S.st.forEach(s=>{s.x+=s.v*(.4+2.2*g)*dt;if(s.x>W+60)s.x=-60;ctx.globalAlpha=.12+.5*g;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.l,s.y);ctx.stroke()});ctx.globalAlpha=1;
+  ctx.strokeStyle='#f6f1e7';ctx.lineWidth=1.5;const sg=rn&&S.gdx<0?-1:1;S.st.forEach(s=>{s.x+=sg*s.v*(.4+2.2*Math.min(g,1.3))*dt;if(s.x>W+60)s.x=-60;if(s.x<-60)s.x=W+60;ctx.globalAlpha=Math.min(1,.12+.5*g);ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-sg*s.l,s.y);ctx.stroke()});ctx.globalAlpha=1;
   // そり
   if(CH.complete&&CH.naturalWidth)ctx.drawImage(CH,W/2-80,4,160,154);
   // プレゼント
