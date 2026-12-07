@@ -167,7 +167,8 @@ const S={mode:'menu',c:null,key:'',houses:[],t:0,tries:0,sx:W/2,sy:200,drop:null
 S.st=Array.from({length:16},(_,i)=>({x:i*83%W,y:60+i*97%380,l:30+i*7%40,v:180+i*13%120}));
 function show(id){['ov-start','ov-menu','ov-closed','ov-recall','ov-gift','ov-clear'].forEach(k=>$(k).classList.toggle('on',k===id))}
 function hud(){const l=S.houses.filter(h=>!h.done).length;$('left').textContent=S.mode==='menu'?'':`のこり ${l}けん`;$('tries').textContent=S.mode==='menu'?'':`${S.tries}かい`}
-function start(k){if(phaseNow()!=='open'){showClosed();return}const c=COURSES[k];Object.assign(S,{c,key:k,tries:0,t:0,bx:W/2,by:340,sx:W/2,sy:340,hint:4,gnext:performance.now()+1500,gs:0,ge:0,gp:0,gdx:1,gdy:0,t0:Date.now(),rid:Math.random().toString(36).slice(2,12),parts:[],msg:null,name:$('nm').value.trim(),mode:'play'});
+function countPlay(){try{fetch('https://abacus.jasoncameron.dev/hit/yamanakako-xmas-game-2026/plays_total').catch(()=>{});if(!localStorage.getItem('xmas-counted')){localStorage.setItem('xmas-counted','1');fetch('https://abacus.jasoncameron.dev/hit/yamanakako-xmas-game-2026/players_unique').catch(()=>{})}}catch(_){}}
+function start(k){countPlay();if(phaseNow()!=='open'){showClosed();return}const c=COURSES[k];Object.assign(S,{c,key:k,tries:0,t:0,bx:W/2,by:340,sx:W/2,sy:340,hint:4,gnext:performance.now()+1500,gs:0,ge:0,gp:0,gdx:1,gdy:0,t0:Date.now(),rid:Math.random().toString(36).slice(2,12),parts:[],msg:null,name:$('nm').value.trim(),mode:'play'});
   S.houses=Array.from({length:c.n},(_,i)=>c.n>5?{x:W*((i%5)+(i<5?1:.5))/(i<5?6:5),y:H-(i<5?96:42),r:c.r,done:false}:{x:W*(i+1)/(c.n+1),y:H-66-(i%2)*18,r:c.r,done:false});
   show(null);btn.disabled=false;hud()}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>start(b.dataset.k));
